@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 const $ = (s, w = document) => w.querySelector(s), $$ = (s, w = document) => [...w.querySelectorAll(s)];
 const app = $('#app'), dlg = $('#dlg');
 let M = [];                       // Messungen, älteste zuerst; full = Werte inkl. berechneter
@@ -41,7 +41,8 @@ function dateiGeben(name, inhalt, typ) {
   function laden() { const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
   laden(); return Promise.resolve(true);
 }
-function thema() { const r = document.documentElement; E.thema === 'auto' ? r.removeAttribute('data-thema') : r.dataset.thema = E.thema; }
+function thema() { const r = document.documentElement; E.thema === 'auto' ? r.removeAttribute('data-thema') : r.dataset.thema = E.thema;
+  $$('meta[name=theme-color]').forEach((m,i) => m.content = (E.thema === 'auto' ? i : E.thema === 'dunkel') ? '#12181c' : '#e8ecee'); }
 const chips = (name, akt, opts) => `<div class="chips" role="group">${opts.map(([v,n]) => `<button data-a="setz" data-n="${name}" data-v="${v}" aria-pressed="${String(akt) === String(v)}">${n}</button>`).join('')}</div>`;
 const FUSS = '<footer>mit <span aria-label="Herz">♥</span> gemacht von Kerem</footer>';
 
@@ -280,14 +281,14 @@ function vForm() {
   const inp = (k, kurz) => { const w = WM[k], alt = t?.werte[k]; return `<label class="feld"><span>${kurz ?? w.n}</span><span class="mit"><input name="${k}" inputmode="${w.min < 0 ? 'text' : 'decimal'}" autocomplete="off" enterkeyhint="next" value="${esc(f.werte[k] ?? '')}" aria-describedby="h-${k}"><i>${w.e}</i></span><small id="h-${k}">${alt != null ? 'zuletzt ' + zahl(alt, w.d) : ''}</small></label>`; };
   const seg = p => `<div class="segform"><b></b><b>Masse</b><b>zum Normalwert</b>${SEG.map(([s,n]) => `<span>${n}</span>${inp(p+'_'+s, `<span class="nurvor">${n}, kg</span>`)}${inp(p+'p_'+s, `<span class="nurvor">${n}, %</span>`)}`).join('')}</div>`;
   return `<header class="kopf"><h1>${f.id ? 'Messung bearbeiten' : 'Messung eintragen'}</h1>${f.qr ? '' : `<button class="k leise" data-a="qr">${icon('qr')}${f.id ? 'QR-Code ergänzen' : 'QR-Code scannen'}</button>`}</header>${qrHinweis(f)}<form data-f="messung" class="formular" novalidate>
-  <section class="blatt"><div class="zweifeld"><label class="feld"><span>Datum</span><input type="date" name="datum" required value="${f.datum}" max="${isoTag(new Date())}"></label><label class="feld"><span>Uhrzeit</span><input type="time" name="zeit" value="${f.zeit}"></label></div><label class="feld"><span>Gerät</span><input name="geraet" maxlength="60" autocomplete="off" list="geraete" value="${esc(f.geraet)}"></label><datalist id="geraete">${[...new Set([E.geraet, ...M.map(m => m.geraet)].filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist></section>
+  <section class="blatt"><div class="zweifeld"><label class="feld"><span>Datum</span><input type="date" name="datum" required value="${f.datum}" max="${isoTag(new Date())}"></label><label class="feld"><span>Uhrzeit</span><input type="time" name="zeit" value="${f.zeit}"></label></div><label class="feld"><span>Gerät</span><input name="geraet" maxlength="60" autocomplete="off" list="geraete" value="${esc(f.geraet)}"><small>${f.fest ? 'Vom QR-Code übernommen.' : 'Nur für den Gerätefilter im Verlauf. Beim Scannen füllt es die App aus.'}</small></label><datalist id="geraete">${[...new Set([E.geraet, ...M.map(m => m.geraet)].filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist></section>
   ${BLOECKE.map(([n, ks, auf, hilfe]) => { const li = ks === 'M' ? SEG.flatMap(([s]) => ['m_'+s,'mp_'+s]) : ks === 'F' ? SEG.flatMap(([s]) => ['f_'+s,'fp_'+s]) : ks; const nr = li.filter(k => f.werte[k]).length;
     return `<details class="blatt" ${auf || f.offen?.includes(n) || nr ? 'open' : ''} data-n="${n}"><summary><h2>${n}</h2></summary>${hilfe ? `<p class="klein">${hilfe}</p>` : ''}${typeof ks === 'string' ? seg(ks === 'M' ? 'm' : 'f') : `<div class="felder">${ks.map(k => inp(k)).join('')}</div>`}</details>`; }).join('')}
   <section class="blatt"><h2>Umstände und Notiz</h2><p class="klein">Essen, Trinken und Training verändern das Körperwasser und damit das Ergebnis.</p><div class="chips um">${UMSTAENDE.map(u => `<button type="button" data-a="umstand" data-v="${u}" aria-pressed="${f.umstaende.includes(u)}">${u}</button>`).join('')}</div>
     <label class="feld"><span>Notiz</span><textarea name="notiz" rows="3" maxlength="2000">${esc(f.notiz)}</textarea></label></section>
   <section class="blatt"><h2>Foto vom Bogen</h2><p class="klein">Bleibt auf dem Gerät. Ort und Kameradaten entfernt die App.</p><div class="fotos">${f.fotos.map(x => `<div><img data-foto="${esc(x)}" alt="Foto zur Messung"><button type="button" class="link" data-a="fotoweg" data-id="${esc(x)}">Entfernen</button></div>`).join('')}</div><label class="k leise datei">Foto hinzufügen<input type="file" accept="image/*" multiple data-c="foto"></label></section>
   <div id="hinweise" role="alert"></div>
-  <div class="knoepfe fest"><button type="button" class="k leise" data-a="formzu">Abbrechen</button><button class="k haupt">Messung speichern</button></div></form>`;
+  <div class="knoepfe fest" ${f.id || formGefuellt(f) ? '' : 'hidden'}><button type="button" class="k leise" data-a="formzu">Abbrechen</button><button class="k haupt">Messung speichern</button></div></form>`;
 }
 function qrHinweis(f) {
   if (!f.qr) return '';
@@ -319,7 +320,7 @@ function qrDa(t) {
 const eingabe = (v, k) => zahl(v, Math.max(WM[k].d, (String(v).split('.')[1] || '').length)).replace(/\.(?=\d{3})/g,'');
 function formAuf(m) {
   Z.form = m ? {id:m.id, datum:m.datum, zeit:m.zeit || '', werte:Object.fromEntries(Object.entries(m.werte).map(([k,v]) => [k, eingabe(v, k)])), notiz:m.notiz || '', geraet:m.geraet || '', qr:m.qr || '', normen:m.normen || {}, umstaende:[...(m.umstaende || [])], fotos:[...(m.fotos || [])], neu:[], weg:[]}
-    : {datum:isoTag(new Date()), zeit:new Date().toTimeString().slice(0,5), werte:{}, notiz:'', geraet:E.geraet, qr:'', normen:{}, umstaende:[], fotos:[], neu:[], weg:[]};
+    : {datum:isoTag(new Date()), zeit:new Date().toTimeString().slice(0,5), werte:{}, notiz:'', geraet:M.at(-1)?.geraet || E.geraet, qr:'', normen:{}, umstaende:[], fotos:[], neu:[], weg:[]};
 }
 function formMerken() {
   const el = $('form[data-f=messung]'); if (!el || !Z.form) return; const f = Z.form;
@@ -327,6 +328,9 @@ function formMerken() {
   for (const w of W) { const x = el.elements[w.k]?.value.trim(); if (x) f.werte[w.k] = x; }
   f.offen = $$('details[open]', el).map(d => d.dataset.n);
 }
+// Datum, Uhrzeit und Gerät sind vorausgefüllt und zählen nicht als Eingabe.
+const formGefuellt = f => !!(Object.keys(f.werte || {}).length || f.notiz?.trim() || f.umstaende?.length || f.fotos?.length || f.qr);
+function leisteZeigen() { const l = $('.fest'); if (!l || !Z.form) return; formMerken(); l.hidden = !Z.form.id && !formGefuellt(Z.form); }
 let et; const entwurf = () => { clearTimeout(et); et = setTimeout(() => { if (Z.form && !Z.form.id) { formMerken(); DB.schreibe('werte', l => l.put(Z.form, 'entwurf')).catch(() => {}); } }, 400); };
 const entwurfWeg = l => { clearTimeout(et); l.delete('entwurf'); };
 async function formSpeichern(trotzdem) {
@@ -362,7 +366,7 @@ function vEinstellungen() {
   <section class="blatt"><h2>Sicherung</h2><p>${!s ? 'Du hast noch keine Sicherung.' : tage === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung: vor ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}.`} Löschst du die App oder die Browserdaten, sind deine Messungen ohne Sicherung weg.</p><div class="knoepfe"><button class="k haupt" data-a="sichern">Sicherung erstellen</button><label class="k leise datei">Wiederherstellen<input type="file" accept=".json,.kwerk,application/json" data-c="restore"></label></div></section>
   <section class="blatt"><h2>Tabellen</h2><p>CSV-Dateien kannst du in Excel oder Numbers öffnen. Der Import erkennt deutsche und englische Spaltennamen und zeigt dir vorher, was er übernimmt.</p><div class="knoepfe"><button class="k leise" data-a="csv">CSV importieren</button><button class="k leise" data-a="csvex" ${M.length ? '' : 'disabled'}>CSV exportieren</button></div></section>
   <section class="blatt"><h2>Profil</h2><form data-f="profil" novalidate>${profilFelder(p || {})}<label class="feld"><span>Normalwert Skelettmuskelmasse, freiwillig</span><span class="mit"><input name="smmNormal" inputmode="decimal" autocomplete="off" value="${p?.smmNormal ? zahl(p.smmNormal,1) : ''}" placeholder="${p ? zahl(normal({...p,smmNormal:null})?.smm,1) + ' geschätzt' : ''}"><i>kg</i></span><small>Skelettmuskelmasse geteilt durch den Prozentwert am Balkenende auf dem Bogen, mal 100.</small></label><div class="knoepfe"><button class="k haupt">Profil speichern</button></div></form></section>
-  <section class="blatt"><h2>Messungen und Aussehen</h2><label class="feld"><span>Mein Messgerät</span><input data-c="geraet" maxlength="60" autocomplete="off" value="${esc(E.geraet)}"><small>Steht bei neuen Messungen schon drin.</small></label><label class="feld"><span>Abstand zwischen Messungen</span><select data-c="abstand">${[[2,'2 Wochen'],[4,'4 Wochen'],[6,'6 Wochen'],[8,'8 Wochen'],[12,'12 Wochen'],[0,'Keine Erinnerung']].map(([v,n]) => `<option value="${v}" ${E.abstand === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div class="feld"><span>Darstellung</span>${chips('thema', E.thema, [['auto','Automatisch'],['hell','Hell'],['dunkel','Dunkel']])}</div></section>
+  <section class="blatt"><h2>Erinnerung und Aussehen</h2><label class="feld"><span>Abstand zwischen Messungen</span><select data-c="abstand">${[[2,'2 Wochen'],[4,'4 Wochen'],[6,'6 Wochen'],[8,'8 Wochen'],[12,'12 Wochen'],[0,'Keine Erinnerung']].map(([v,n]) => `<option value="${v}" ${E.abstand === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div class="feld"><span>Darstellung</span>${chips('thema', E.thema, [['auto','Automatisch'],['hell','Hell'],['dunkel','Dunkel']])}</div></section>
   <section class="blatt voll"><h2>Was die Werte bedeuten</h2><div class="lexikon">${W.filter(w => !w.g.startsWith('seg')).map(w => `<details class="lex"><summary>${w.n}</summary><p>${w.info}</p></details>`).join('')}</div><p class="klein">Körperanalysen sind Schätzungen aus einer Strommessung und ersetzen keinen ärztlichen Rat. Aussagekräftig ist vor allem der Trend über mehrere Messungen.</p></section>
   <section class="blatt voll quer"><div><h2>Alles löschen</h2><p>Entfernt alle Messungen, Fotos und Einstellungen von diesem Gerät.</p></div><button class="k leise rot" data-a="alles">Alle Daten löschen</button></section></div><p class="klein version">Version ${VERSION}</p>`;
 }
@@ -502,7 +506,7 @@ function beispiel() {
 /* ---------- Aktionen ---------- */
 const A = {
   async tab(d) { if (!await formVerlassen()) return; Z.tab = d.t; Z.id = null; zeichne(true); if (d.t === 'einstellungen') speicherInfo(); },
-  async neu() { if (Z.form && !Z.form.id) return; if (!await formVerlassen()) return; const e = await DB.lese('werte','entwurf').catch(() => null); if (e?.werte && Object.keys(e.werte).length) { Z.form = e; zeichne(true); toast('Dein Entwurf ist wieder da'); } else { formAuf(); zeichne(true); } },
+  async neu() { if (Z.form && !Z.form.id) return; if (!await formVerlassen()) return; const e = await DB.lese('werte','entwurf').catch(() => null); if (e?.werte && formGefuellt(e)) { Z.form = e; zeichne(true); toast('Dein Entwurf ist wieder da'); } else { formAuf(); zeichne(true); } },
   setz(d) { let v = d.v; if (d.n === 'zeitraum') Z.von = Z.bis = ''; if (d.n === 'vtab') v = v === 'true'; if (d.n === 'thema') { E.thema = v; thema(); sichereE(); } else Z[d.n] = d.n === 'zeitraum' && v !== 'alles' ? +v : v; zeichne(); if (Z.tab === 'einstellungen') speicherInfo(); },
   segment(d) { segDialog(d.s); }, info(d) { infoDialog(d.k); },
   mfainfo() { dialog('<h2>Muskel-Fett-Bild</h2><p>Die drei Balken vergleichen dich mit dem Normalwert für deine Größe. Die zwei Trennstriche begrenzen den Normbereich. Die Skala der drei Balken ist verschieden, wie auf dem InBody-Bogen.</p><p>Verbindest du die Balkenenden, entsteht eine Form. D heißt: Muskeln ragen heraus. I heißt: ausgeglichen. C heißt: Muskeln liegen zurück.</p><p class="klein">Als Normalgewicht gilt ein BMI von 22 bei Männern und 21,5 bei Frauen, als normaler Körperfettanteil 15 oder 23 %. Die Normbereiche können leicht von deinem Bogen abweichen.</p><div class="knoepfe"><button class="k haupt" data-a="dlgzu">Schließen</button></div>'); },
@@ -512,7 +516,7 @@ const A = {
   async loeschen(d) { const m = M.find(x => x.id === d.id); if (!await frage('Messung löschen?', `Die Messung vom ${datum(m)} wird mit Notiz und Fotos gelöscht. Das lässt sich nicht rückgängig machen.`, 'Messung löschen')) return;
     try { await DB.schreibe(['messungen','fotos'], (a,b) => { a.delete(m.id); (m.fotos||[]).forEach(f => b.delete(f)); }); } catch { return toast('Löschen hat nicht geklappt'); }
     M = M.filter(x => x !== m); Z.id = null; zeichne(true); toast('Messung gelöscht'); },
-  umstand(d, el) { const u = Z.form.umstaende, i = u.indexOf(d.v); i < 0 ? u.push(d.v) : u.splice(i,1); el.setAttribute('aria-pressed', i < 0); entwurf(); },
+  umstand(d, el) { const u = Z.form.umstaende, i = u.indexOf(d.v); i < 0 ? u.push(d.v) : u.splice(i,1); el.setAttribute('aria-pressed', i < 0); leisteZeigen(); entwurf(); },
   async fotoweg(d) { formMerken(); const f = Z.form; f.fotos = f.fotos.filter(x => x !== d.id); f.weg.push(d.id); zeichne(); entwurf(); },
   async foto(d) { dialog(`<img class="gross" data-foto="${esc(d.id)}" alt="Foto zur Messung"><div class="knoepfe"><button class="k haupt" data-a="dlgzu">Schließen</button></div>`); fotosLaden(); },
   trotzdem() { formSpeichern(true); }, zielneu() { zielDialog(); },
@@ -540,7 +544,7 @@ async function formVerlassen(abbruch) {
   if (!Z.form) return true; formMerken(); clearTimeout(et); const f = Z.form;
   if (!f.id && !abbruch) { await DB.schreibe('werte', l => l.put(f,'entwurf')).catch(() => {}); Z.form = null; return true; } // Entwurf bleibt erhalten
   const alt = f.id ? (() => { const m = M.find(x => x.id === f.id); formAuf(m); const o = Z.form; Z.form = f; return o; })() : null, kern = x => JSON.stringify([x.datum,x.zeit,x.notiz,x.geraet,x.qr,Object.entries(x.werte).sort(),x.umstaende,x.fotos]);
-  const geaendert = f.id ? kern(f) !== kern(alt) : Object.keys(f.werte).length || f.notiz || f.fotos.length;
+  const geaendert = f.id ? kern(f) !== kern(alt) : formGefuellt(f);
   if (geaendert && !await frage('Eingaben verwerfen?', 'Deine Änderungen sind noch nicht gespeichert.', 'Verwerfen')) return false;
   await DB.schreibe(['fotos','werte'], (b,w) => { f.neu.forEach(x => b.delete(x)); if (!f.id) entwurfWeg(w); }).catch(() => {});
   Z.form = null; return true;
@@ -554,7 +558,6 @@ document.addEventListener('change', async e => {
   if (c === 'gruppe') { Z.gruppe = el.value; zeichne(); }
   if (c === 'va' || c === 'vb') { if (!Z.va) Z.va = M[0].id; if (!Z.vb) Z.vb = M.at(-1).id; Z[c] = el.value; zeichne(); }
   if (c === 'abstand') { E.abstand = +el.value; await sichereE(); }
-  if (c === 'geraet') { E.geraet = el.value.trim(); await sichereE(); }
   if (c === 'von' || c === 'bis') { if (Z.zeitraum !== 'eigen') Z.von = Z.bis = ''; Z[c] = el.value; Z.zeitraum = Z.von || Z.bis ? 'eigen' : 'alles'; zeichne(); }
   if (c === 'ausmess' || c === 'geraetaus') { const n = c === 'ausmess' ? 'aus' : 'geraeteAus', w = c === 'ausmess' ? el.dataset.id : el.dataset.g; E[n] = E[n].filter(x => x !== w); if (!el.checked) E[n].push(w); await sichereE(); zeichne(); }
   if (c === 'qrfoto' && datei) { el.value = ''; let t = null; try { t = await QR.ausDatei(datei); } catch {} if (t) qrDa(t); else if ($('#qrtext')) $('#qrtext').textContent = 'Auf dem Foto ist kein QR-Code lesbar. Fotografiere ihn näher, gerade und ohne Schatten.'; }
@@ -569,7 +572,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('toggle', e => { if (e.target.matches?.('[data-filter]')) Z.filterAuf = e.target.open; }, true);
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-a]')) { e.preventDefault(); A[e.target.dataset.a]?.(e.target.dataset, e.target); } });
-document.addEventListener('input', e => { if (e.target.closest('form[data-f=messung]')) { e.target.classList.remove('falsch'); entwurf(); } });
+document.addEventListener('input', e => { if (e.target.closest('form[data-f=messung]')) { e.target.classList.remove('falsch'); leisteZeigen(); entwurf(); } });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, art = f.dataset.f;
   if (art === 'messung') return formSpeichern();
@@ -594,6 +597,9 @@ document.addEventListener('submit', async e => {
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 addEventListener('pagehide', () => { if (Z.form && !Z.form.id) { formMerken(); DB.schreibe('werte', l => l.put(Z.form,'entwurf')).catch(() => {}); } });
+
+// Zoom mit zwei Fingern abschalten, iOS beachtet die Angabe im Viewport nicht immer.
+for (const t of ['gesturestart','gesturechange']) document.addEventListener(t, e => { if (matchMedia('(pointer:coarse)').matches) e.preventDefault(); }, {passive:false});
 
 /* ---------- Start ---------- */
 let neuerWorker = null;

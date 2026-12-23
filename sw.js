@@ -1,5 +1,5 @@
 /* Offline-Betrieb. Bei jedem Update VERSION erhöhen. */
-const PRAEFIX = 'koerperwerk-', VERSION = PRAEFIX + '2.2.0';
+const PRAEFIX = 'koerperwerk-', VERSION = PRAEFIX + '2.2.1';
 const DATEIEN = ['./','index.html','style.css','manifest.webmanifest','js/werte.js','js/speicher.js','js/diagramme.js','js/jsqr.js','js/zxing.js','js/zxing_reader.wasm','js/qr.js','js/teilen.js','js/app.js',
   'fonts/barlow-latin-400-normal.woff2','fonts/barlow-latin-500-normal.woff2','fonts/barlow-latin-600-normal.woff2',
   'fonts/barlow-semi-condensed-latin-500-normal.woff2','fonts/barlow-semi-condensed-latin-600-normal.woff2',
