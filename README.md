@@ -11,6 +11,7 @@ Eigene Web-App für Körperanalysen. Sie liest Befundbögen vom InBody 570 per Q
 - **Vergleich:** zwei beliebige Messungen nebeneinander
 - **Teilen:** ausgewählte Grafiken als Bild
 - **Sicherung:** auf Wunsch mit Passwort verschlüsselt, dazu CSV-Import und CSV-Export
+- **Aktualisierung:** automatisch oder auf Knopfdruck, abschaltbar in den Einstellungen
 - **Darstellung:** hell, dunkel oder automatisch, für Handy und Computer
 
 ## Datenschutz
@@ -19,6 +20,7 @@ Eigene Web-App für Körperanalysen. Sie liest Befundbögen vom InBody 570 per Q
 - Messungen, Fotos und Notizen liegen nur im Speicher des Browsers (IndexedDB).
 - Eine Content-Security-Policy sperrt Verbindungen zu fremden Servern.
 - Der QR-Code wird auf dem Gerät gelesen. Der Link darin wird nicht geöffnet, und die Nutzer-ID wird bei Bögen vom InBody 570 vor dem Speichern entfernt.
+- Für Updates fragt die App nur ihre eigene Adresse ab und überträgt dabei keine Messwerte.
 - Beim Öffnen der Seite sieht der Hoster (GitHub Pages) wie bei jeder Website die IP-Adresse, aber keine Messwerte.
 
 > **Wichtig:** Sicherungen, CSV-Dateien und Fotos von Befundbögen gehören nicht in dieses Repository. Sie wären öffentlich sichtbar.
@@ -36,7 +38,7 @@ Nach dem ersten Laden funktioniert die App auch offline. Wer die App oder die Br
 1. Alle Dateien in ein Repository hochladen, `index.html` liegt dabei ganz oben.
 2. Unter Settings → Pages den Branch `main` und den Ordner `/ (root)` wählen.
 
-Bei jedem Update muss die Versionsnummer in `sw.js` steigen, sonst bleibt auf den Geräten die alte Version aktiv.
+Bei jedem Update muss die Versionsnummer in `sw.js` und `js/app.js` gleich hochgezählt werden, sonst bleibt auf den Geräten die alte Version aktiv.
 
 ## Aufbau
 

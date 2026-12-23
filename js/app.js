@@ -1,9 +1,9 @@
 'use strict';
-const VERSION = '2.2.1';
+const VERSION = '2.3.1';
 const $ = (s, w = document) => w.querySelector(s), $$ = (s, w = document) => [...w.querySelectorAll(s)];
 const app = $('#app'), dlg = $('#dlg');
 let M = [];                       // Messungen, älteste zuerst; full = Werte inkl. berechneter
-let E = {profil:null, ziele:[], thema:'auto', abstand:6, sicherung:null, demo:false, aus:[], geraeteAus:[], geraet:'InBody 570', kacheln:['gewicht','smm','pbf'], diaAus:[]};
+let E = {profil:null, ziele:[], thema:'auto', abstand:6, sicherung:null, demo:false, aus:[], geraeteAus:[], geraet:'InBody 570', kacheln:['gewicht','smm','pbf'], diaAus:[], autoUpdate:true, updateFrei:0, version:''};
 const E0 = structuredClone(E);
 let Z = {tab:'dashboard', basis:'vorher', kachel:'pbf', seg:'M', zeitraum:'alles', von:'', bis:'', gruppe:'alle', filterAuf:false, vtab:false, mtab:'liste', va:null, vb:null, id:null, form:null};
 const fotoUrls = new Set();
@@ -21,7 +21,7 @@ const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${I[
 /* ---------- Grundfunktionen ---------- */
 let tt; function toast(t, knopf) {
   const el = $('#toast'); el.innerHTML = esc(t) + (knopf ? ` <button data-a="${knopf[1]}">${esc(knopf[0])}</button>` : ''); el.className = 'an';
-  clearTimeout(tt); if (!knopf || knopf[1] !== 'neuladen') tt = setTimeout(() => el.className = '', 4500);
+  clearTimeout(tt); tt = setTimeout(() => el.className = '', 4500);
 }
 const sichereE = () => DB.schreibe('werte', l => l.put(E, 'einstellungen'));
 function berechne() { NORMEN_AKT = {}; M.sort((a,b) => alsDatum(a) - alsDatum(b)); for (const m of M) { const r = ergaenze(m.werte, E.profil); m.full = r.v; m.ber = r.b; if (m.normen) for (const k in m.normen) NORMEN_AKT[k] = m.normen[k]; } }
@@ -363,14 +363,57 @@ function vEinstellungen() {
   const p = E.profil, s = E.sicherung, tage = s ? Math.floor((Date.now() - s) / 864e5) : null;
   return `<header class="kopf"><h1>Einstellungen</h1></header><div class="einst">
   <section class="blatt schutz voll"><h2>${icon('schloss')}Deine Daten bleiben hier</h2><p>Messungen, Fotos und Notizen liegen nur im Speicher dieses Geräts. Es gibt kein Konto und keine Statistik. Verbindungen zu fremden Servern sind in der App technisch gesperrt.</p><p class="klein" id="speicher"></p></section>
-  <section class="blatt"><h2>Sicherung</h2><p>${!s ? 'Du hast noch keine Sicherung.' : tage === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung: vor ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}.`} Löschst du die App oder die Browserdaten, sind deine Messungen ohne Sicherung weg.</p><div class="knoepfe"><button class="k haupt" data-a="sichern">Sicherung erstellen</button><label class="k leise datei">Wiederherstellen<input type="file" accept=".json,.kwerk,application/json" data-c="restore"></label></div></section>
-  <section class="blatt"><h2>Tabellen</h2><p>CSV-Dateien kannst du in Excel oder Numbers öffnen. Der Import erkennt deutsche und englische Spaltennamen und zeigt dir vorher, was er übernimmt.</p><div class="knoepfe"><button class="k leise" data-a="csv">CSV importieren</button><button class="k leise" data-a="csvex" ${M.length ? '' : 'disabled'}>CSV exportieren</button></div></section>
+  <details class="blatt voll" data-werte ${Z.werteAuf ? 'open' : ''}><summary><h2>Was die Werte bedeuten</h2></summary><div class="lexikon">${W.filter(w => !w.g.startsWith('seg')).map(w => `<details class="lex"><summary>${w.n}</summary><p>${w.info}</p></details>`).join('')}</div><p class="klein">Körperanalysen sind Schätzungen aus einer Strommessung und ersetzen keinen ärztlichen Rat. Aussagekräftig ist vor allem der Trend über mehrere Messungen.</p></details>
   <section class="blatt"><h2>Profil</h2><form data-f="profil" novalidate>${profilFelder(p || {})}<label class="feld"><span>Normalwert Skelettmuskelmasse, freiwillig</span><span class="mit"><input name="smmNormal" inputmode="decimal" autocomplete="off" value="${p?.smmNormal ? zahl(p.smmNormal,1) : ''}" placeholder="${p ? zahl(normal({...p,smmNormal:null})?.smm,1) + ' geschätzt' : ''}"><i>kg</i></span><small>Skelettmuskelmasse geteilt durch den Prozentwert am Balkenende auf dem Bogen, mal 100.</small></label><div class="knoepfe"><button class="k haupt">Profil speichern</button></div></form></section>
   <section class="blatt"><h2>Erinnerung und Aussehen</h2><label class="feld"><span>Abstand zwischen Messungen</span><select data-c="abstand">${[[2,'2 Wochen'],[4,'4 Wochen'],[6,'6 Wochen'],[8,'8 Wochen'],[12,'12 Wochen'],[0,'Keine Erinnerung']].map(([v,n]) => `<option value="${v}" ${E.abstand === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label><div class="feld"><span>Darstellung</span>${chips('thema', E.thema, [['auto','Automatisch'],['hell','Hell'],['dunkel','Dunkel']])}</div></section>
-  <section class="blatt voll"><h2>Was die Werte bedeuten</h2><div class="lexikon">${W.filter(w => !w.g.startsWith('seg')).map(w => `<details class="lex"><summary>${w.n}</summary><p>${w.info}</p></details>`).join('')}</div><p class="klein">Körperanalysen sind Schätzungen aus einer Strommessung und ersetzen keinen ärztlichen Rat. Aussagekräftig ist vor allem der Trend über mehrere Messungen.</p></section>
-  <section class="blatt voll quer"><div><h2>Alles löschen</h2><p>Entfernt alle Messungen, Fotos und Einstellungen von diesem Gerät.</p></div><button class="k leise rot" data-a="alles">Alle Daten löschen</button></section></div><p class="klein version">Version ${VERSION}</p>`;
+  <section class="blatt voll"><h2>Aktualisieren</h2><label class="schalter"><span>Automatisch aktualisieren<small>Neue Versionen installieren sich von selbst, aber nie während du etwas einträgst.</small></span><input type="checkbox" role="switch" data-c="autoupdate" ${E.autoUpdate ? 'checked' : ''}></label>
+    <div class="quer updzeile"><div><p>Installiert ist Version ${VERSION}.</p><p class="klein" id="updstand" role="status">${esc(U.text)}</p></div><button class="k ${U.neu ? 'haupt' : 'leise'}" id="updknopf" data-a="${U.neu ? 'updholen' : 'updpruefen'}" ${U.laeuft ? 'disabled' : ''}>${U.neu ? 'Jetzt aktualisieren' : 'Nach Update suchen'}</button></div></section>
+  <section class="blatt"><h2>Tabellen</h2><p>CSV-Dateien kannst du in Excel oder Numbers öffnen. Der Import erkennt deutsche und englische Spaltennamen und zeigt dir vorher, was er übernimmt.</p><div class="knoepfe"><button class="k leise" data-a="csv">CSV importieren</button><button class="k leise" data-a="csvex" ${M.length ? '' : 'disabled'}>CSV exportieren</button></div></section>
+  <section class="blatt"><h2>Sicherung</h2><p>${!s ? 'Du hast noch keine Sicherung.' : tage === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung: vor ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}.`} Löschst du die App oder die Browserdaten, sind deine Messungen ohne Sicherung weg.</p><div class="knoepfe"><button class="k haupt" data-a="sichern">Sicherung erstellen</button><label class="k leise datei">Wiederherstellen<input type="file" accept=".json,.kwerk,application/json" data-c="restore"></label></div></section>
+  <section class="blatt voll quer"><div><h2>Alles löschen</h2><p>Entfernt alle Messungen, Fotos und Einstellungen von diesem Gerät.</p></div><button class="k leise rot" data-a="alles">Alle Daten löschen</button></section></div>`;
 }
 async function speicherInfo() { const el = $('#speicher'); if (!el) return; const [fest, sch] = await Promise.all([navigator.storage?.persisted?.().catch(() => false), navigator.storage?.estimate?.().catch(() => null)]); if (el.isConnected) el.textContent = `${M.length} ${M.length === 1 ? 'Messung' : 'Messungen'}` + (fest ? '. Der Browser schützt den Speicher vor automatischem Aufräumen.' : '. Leg die App auf den Home-Bildschirm, damit der Browser den Speicher nicht aufräumt.'); }
+
+/* ---------- Aktualisieren ---------- */
+// Geprüft wird nur die eigene App-Adresse. Messwerte werden dabei nie übertragen.
+const U = {text:'', neu:'', laeuft:false, reg:null, bereit:false, zuletzt:0};
+function updateZeigen(o) { Object.assign(U, o); const t = $('#updstand'), k = $('#updknopf'); if (!t) return; t.textContent = U.text; k.disabled = U.laeuft; k.textContent = U.neu ? 'Jetzt aktualisieren' : 'Nach Update suchen'; k.dataset.a = U.neu ? 'updholen' : 'updpruefen'; k.classList.toggle('haupt', !!U.neu); k.classList.toggle('leise', !U.neu); }
+const neuer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+async function updatePruefen(still) {
+  if (U.laeuft) return; if (!U.reg) return updateZeigen({text:'Aktualisieren geht nur, wenn die App über ihre Internetadresse geöffnet ist.'});
+  updateZeigen({laeuft:true, text:'Suche läuft …'}); U.zuletzt = Date.now();
+  try {
+    const r = await fetch('sw.js', {cache:'no-store'}); if (!r.ok) throw new Error(r.status);
+    const v = (await r.text()).match(/PRAEFIX \+ '(\d+\.\d+\.\d+)'/)?.[1]; if (!v) throw new Error('Version fehlt');
+    if (!neuer(v, VERSION)) return updateZeigen({laeuft:false, neu:'', text:'Du hast die neueste Version.'});
+    updateZeigen({laeuft:false, neu:v, text:`Version ${v} ist verfügbar.`});
+    if (E.autoUpdate) await updateHolen();
+  } catch (e) { updateZeigen({laeuft:false, text:still ? '' : 'Die Suche hat nicht geklappt. Bist du mit dem Internet verbunden?'}); }
+}
+async function updateHolen() {
+  updateZeigen({laeuft:true, text:'Neue Version wird geladen …'});
+  try { E.updateFrei = Date.now(); await sichereE(); await U.reg.update(); if (U.reg.waiting) return workerBereit(U.reg.waiting); if (!U.reg.installing) throw new Error('nichts zu installieren'); }
+  catch (e) { updateZeigen({laeuft:false, text:'Das Laden hat nicht geklappt. Versuch es in ein paar Minuten noch einmal.'}); }
+}
+function workerBereit(w) { if (navigator.serviceWorker.controller) w.postMessage('aktualisieren'); }
+// Neu geladen wird erst, wenn kein Formular und kein Fenster offen ist.
+function neuLaden() {
+  if (!U.bereit) return;
+  if (Z.form || dlg.open || document.activeElement?.matches('input:not([type=checkbox]),textarea,select')) return setTimeout(neuLaden, 1500);
+  U.bereit = false; try { sessionStorage.setItem('kw-reiter', Z.tab); } catch {} location.reload();
+}
+async function updateStarten() {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+  const sw = navigator.serviceWorker; let hatte = !!sw.controller;
+  sw.addEventListener('controllerchange', () => { if (hatte) { U.bereit = true; neuLaden(); } hatte = true; });
+  U.reg = (await sw.getRegistration()) || await sw.register('sw.js', {updateViaCache:'none'}); if (!U.reg) return;
+  const beobachte = w => w?.addEventListener('statechange', () => { if (w.state === 'installed' && (E.autoUpdate || Date.now() - E.updateFrei < 6e5)) workerBereit(w); if (w.state === 'redundant' && U.laeuft) updateZeigen({laeuft:false, text:'Das Laden hat nicht geklappt. Versuch es in ein paar Minuten noch einmal.'}); });
+  U.reg.addEventListener('updatefound', () => beobachte(U.reg.installing)); beobachte(U.reg.installing);
+  if (!E.autoUpdate) return;
+  if (U.reg.waiting) return workerBereit(U.reg.waiting);
+  if (hatte && navigator.onLine) updatePruefen(true);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine && E.autoUpdate && U.reg && Date.now() - U.zuletzt > 36e5) updatePruefen(true); });
 
 /* ---------- Dialoge ---------- */
 function infoDialog(k) {
@@ -505,7 +548,7 @@ function beispiel() {
 
 /* ---------- Aktionen ---------- */
 const A = {
-  async tab(d) { if (!await formVerlassen()) return; Z.tab = d.t; Z.id = null; zeichne(true); if (d.t === 'einstellungen') speicherInfo(); },
+  async tab(d) { if (!await formVerlassen()) return; Z.tab = d.t; Z.id = null; Z.werteAuf = false; zeichne(true); if (d.t === 'einstellungen') speicherInfo(); },
   async neu() { if (Z.form && !Z.form.id) return; if (!await formVerlassen()) return; const e = await DB.lese('werte','entwurf').catch(() => null); if (e?.werte && formGefuellt(e)) { Z.form = e; zeichne(true); toast('Dein Entwurf ist wieder da'); } else { formAuf(); zeichne(true); } },
   setz(d) { let v = d.v; if (d.n === 'zeitraum') Z.von = Z.bis = ''; if (d.n === 'vtab') v = v === 'true'; if (d.n === 'thema') { E.thema = v; thema(); sichereE(); } else Z[d.n] = d.n === 'zeitraum' && v !== 'alles' ? +v : v; zeichne(); if (Z.tab === 'einstellungen') speicherInfo(); },
   segment(d) { segDialog(d.s); }, info(d) { infoDialog(d.k); },
@@ -536,9 +579,9 @@ const A = {
   async demo() { NORMEN_AKT = {}; const l = beispiel(); if (!E.profil) E.profil = {geschlecht:'m', groesse:181, demo:true}; E.demo = true; E.ziele = [{id:neueId(), k:'smm', ziel:40, start:35.2},{id:neueId(), k:'pbf', ziel:14, start:24.9}]; await DB.schreibe(['messungen','werte'], (a,w) => { l.forEach(m => a.put(m)); w.put(E,'einstellungen'); }); M = l; berechne(); Z.tab = 'dashboard'; Z.basis = 'beginn'; zeichne(true); },
   async demoweg() { E.demo = false; E.aus = []; E.geraeteAus = []; E.ziele = []; if (E.profil?.demo) E.profil = null; await DB.schreibe(['messungen','werte'], (a,w) => { a.clear(); w.put(E,'einstellungen'); }); M = []; NORMEN_AKT = {}; Z.id = null; Z.tab = 'dashboard'; zeichne(true); toast('Beispieldaten entfernt'); },
   async alles() { if (!await frage('Wirklich alles löschen?', 'Alle Messungen, Fotos, Ziele und Einstellungen verschwinden von diesem Gerät. Ohne Sicherung sind sie endgültig weg.', 'Alles löschen')) return;
-    await DB.schreibe(['messungen','fotos','werte'], (a,b,c) => { a.clear(); b.clear(); c.clear(); }); M = []; NORMEN_AKT = {}; E = structuredClone(E0); thema(); Z.tab = 'dashboard'; zeichne(true); toast('Alle Daten gelöscht'); },
+    await DB.schreibe(['messungen','fotos','werte'], (a,b,c) => { a.clear(); b.clear(); c.clear(); }); M = []; NORMEN_AKT = {}; E = {...structuredClone(E0), autoUpdate:E.autoUpdate, version:VERSION}; await sichereE(); thema(); Z.tab = 'dashboard'; zeichne(true); toast('Alle Daten gelöscht'); },
   dlgzu() { dlg.close(); }, dlgja() { dlg.close('ja'); },
-  neuladen() { neuerWorker?.postMessage('aktualisieren'); },
+  updpruefen() { return updatePruefen(); }, updholen() { return updateHolen(); },
 };
 async function formVerlassen(abbruch) {
   if (!Z.form) return true; formMerken(); clearTimeout(et); const f = Z.form;
@@ -557,6 +600,7 @@ document.addEventListener('change', async e => {
   const datei = el.files?.[0];
   if (c === 'gruppe') { Z.gruppe = el.value; zeichne(); }
   if (c === 'va' || c === 'vb') { if (!Z.va) Z.va = M[0].id; if (!Z.vb) Z.vb = M.at(-1).id; Z[c] = el.value; zeichne(); }
+  if (c === 'autoupdate') { E.autoUpdate = el.checked; E.updateFrei = 0; await sichereE(); if (E.autoUpdate) updatePruefen(true); }
   if (c === 'abstand') { E.abstand = +el.value; await sichereE(); }
   if (c === 'von' || c === 'bis') { if (Z.zeitraum !== 'eigen') Z.von = Z.bis = ''; Z[c] = el.value; Z.zeitraum = Z.von || Z.bis ? 'eigen' : 'alles'; zeichne(); }
   if (c === 'ausmess' || c === 'geraetaus') { const n = c === 'ausmess' ? 'aus' : 'geraeteAus', w = c === 'ausmess' ? el.dataset.id : el.dataset.g; E[n] = E[n].filter(x => x !== w); if (!el.checked) E[n].push(w); await sichereE(); zeichne(); }
@@ -570,7 +614,7 @@ document.addEventListener('change', async e => {
     if (Z.form === f) { formMerken(); zeichne(); entwurf(); }
   }
 });
-document.addEventListener('toggle', e => { if (e.target.matches?.('[data-filter]')) Z.filterAuf = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (e.target.matches?.('[data-filter]')) Z.filterAuf = e.target.open; if (e.target.matches?.('[data-werte]')) Z.werteAuf = e.target.open; }, true);
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-a]')) { e.preventDefault(); A[e.target.dataset.a]?.(e.target.dataset, e.target); } });
 document.addEventListener('input', e => { if (e.target.closest('form[data-f=messung]')) { e.target.classList.remove('falsch'); leisteZeigen(); entwurf(); } });
 document.addEventListener('submit', async e => {
@@ -602,16 +646,11 @@ addEventListener('pagehide', () => { if (Z.form && !Z.form.id) { formMerken(); D
 for (const t of ['gesturestart','gesturechange']) document.addEventListener(t, e => { if (matchMedia('(pointer:coarse)').matches) e.preventDefault(); }, {passive:false});
 
 /* ---------- Start ---------- */
-let neuerWorker = null;
 (async () => {
   try { E = {...E, ...(await DB.lese('werte','einstellungen'))}; M = await DB.alle('messungen'); }
   catch (e) { app.innerHTML = '<div class="leer"><h1>Kein Zugriff auf den Speicher</h1><p>Die App braucht den Speicher deines Browsers. Schalte den privaten Modus aus und lade die Seite neu.</p></div>'; return; }
-  thema(); berechne(); zeichne(true);
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) try {
-    const hatte = !!navigator.serviceWorker.controller; let neu = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatte && !neu) { neu = true; location.reload(); } });
-    const r = await navigator.serviceWorker.register('sw.js', {updateViaCache:'none'});
-    const melde = w => { if (w && navigator.serviceWorker.controller) { neuerWorker = w; toast('Eine neue Version ist da', ['Neu laden','neuladen']); } };
-    melde(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') melde(w); }); });
-  } catch (e) { console.warn('Offline-Betrieb nicht verfügbar', e); }
+  try { const t = sessionStorage.getItem('kw-reiter'); sessionStorage.removeItem('kw-reiter'); if (['dashboard','detail','verlauf','liste','einstellungen'].includes(t)) Z.tab = t; } catch {}
+  thema(); berechne(); zeichne(true); if (Z.tab === 'einstellungen') speicherInfo();
+  if (E.version !== VERSION) { const alt = E.version; E.version = VERSION; E.updateFrei = 0; await sichereE(); if (alt || M.length) toast(`Aktualisiert auf Version ${VERSION}`); }
+  updateStarten().catch(e => console.warn('Offline-Betrieb nicht verfügbar', e));
 })();
